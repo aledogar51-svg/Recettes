@@ -4,8 +4,8 @@
 'use strict';
 
 // Version de l'appli (affichée dans Réglages) : à augmenter à chaque mise à jour
-const APP_VERSION = '1.2';
-const APP_DATE = '15/11/2026';
+const APP_VERSION = '1.3';
+const APP_DATE = '27/11/2026';
 
 // ⬇️ Colle ici l'URL de ton Apps Script (elle se termine par /exec)
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwsEE9Biy4Qr8ACN5_fiCnqlCLURvxTCUuu3qHHo6X2zCCrcKOjFArArxASQK0k8AkW/exec';
@@ -461,8 +461,11 @@ function libQuand(p) {
 
 function bandeauChoix() {
   if (!S.choix) return '';
-  if (S.choix.remplace) return `<div class="bandeau"><span>Choisis la recette qui remplace <b>${esc(S.choix.remplace.titre)}</b></span><button data-act="annuler-choix">Annuler</button></div>`;
-  return `<div class="bandeau"><span>Choisis une recette pour <b>${esc(libJour(S.choix.date).toLowerCase())} ${esc(S.choix.moment.toLowerCase())}</b></span><button data-act="annuler-choix">Annuler</button></div>`;
+  // Repas sans recette (galettes, restes, pizza…) : juste un nom, pour garder une trace dans le planning
+  const libre = `<form id="form-libre" class="repas-libre"><input name="titre" maxlength="60" autocomplete="off" enterkeyhint="done"
+      placeholder="Ou sans recette : galettes, restes…" aria-label="Repas sans recette"><button type="submit">Ajouter</button></form>`;
+  if (S.choix.remplace) return `<div class="bandeau"><span>Choisis la recette qui remplace <b>${esc(S.choix.remplace.titre)}</b></span><button data-act="annuler-choix">Annuler</button></div>${libre}`;
+  return `<div class="bandeau"><span>Choisis une recette pour <b>${esc(libJour(S.choix.date).toLowerCase())} ${esc(S.choix.moment.toLowerCase())}</b></span><button data-act="annuler-choix">Annuler</button></div>${libre}`;
 }
 
 function vueAccueil() {
@@ -493,9 +496,10 @@ function vueAccueil() {
   ${S.erreur ? `<div class="erreur">${esc(S.erreur)}</div>` : ''}
   ${prochains.length && !S.choix ? `<section class="section">
     <div class="section-titre"><h2>Au programme</h2><a class="lien" href="#/planning">Planning</a></div>
-    <div class="prog">${prochains.map((p) => { const r = recette(p.recetteId) || { titre: p.titre, photo: '' }; return `
-      <a class="carte-prog" href="#/r/${esc(p.recetteId)}"><span class="img" style="${fondImage(r)}">${initiale(r, 42)}</span>
-      <span class="txt"><span class="quand">${esc(libQuand(p))}</span><b>${esc(p.titre)}</b></span></a>`; }).join('')}</div>
+    <div class="prog">${prochains.map((p) => { const r = recette(p.recetteId) || { titre: p.titre, photo: '' };
+      const contenu = `<span class="img" style="${fondImage(r)}">${initiale(r, 42)}</span>
+      <span class="txt"><span class="quand">${esc(libQuand(p))}</span><b>${esc(p.titre)}</b></span>`;
+      return p.recetteId ? `<a class="carte-prog" href="#/r/${esc(p.recetteId)}">${contenu}</a>` : `<div class="carte-prog">${contenu}</div>`; }).join('')}</div>
   </section>` : ''}
   <section class="section">
     <div class="section-titre"><h2>${S.filtre.cat === 'Tout' ? 'Toutes les recettes' : esc(S.filtre.cat)}</h2><span class="meta" id="compte">${filtrees().length}</span></div>
@@ -903,7 +907,7 @@ function vuePlanning() {
       ${['Midi', 'Soir'].map((m) => {
     const items = S.planning.filter((p) => p.date === j && p.moment === m);
     return `<div class="creneau"><span class="moment">${m}</span>${items.length ? items.map((p) => `
-          <a class="plat" href="#/r/${esc(p.recetteId)}">${esc(p.titre)}${p.par ? `<small>par ${esc(p.par)}</small>` : ''}</a>
+          ${p.recetteId ? `<a class="plat" href="#/r/${esc(p.recetteId)}">` : '<span class="plat libre">'}${esc(p.titre)}${p.par ? `<small>par ${esc(p.par)}</small>` : ''}${p.recetteId ? '</a>' : '</span>'}
           <button class="suppr" data-act="editer" data-id="${esc(p.id)}" aria-label="Modifier ${esc(p.titre)}">${I.crayon.replace('width="24" height="24"', 'width="18" height="18"')}</button>
           <button class="suppr" data-act="retirer" data-id="${esc(p.id)}" aria-label="Retirer ${esc(p.titre)} du planning">${I.fermer}</button>`).join('</div><div class="creneau"><span class="moment"></span>')
       : `<button class="ajout" data-act="creneau" data-date="${j}" data-moment="${m}">+ Choisir une recette</button>`}</div>`;
@@ -1029,7 +1033,7 @@ async function remplacer(p, nouveau) {
   const r = recette(nouveau.recetteId) || { titre: p.titre };
   try {
     await api('planifier', {
-      recetteId: nouveau.recetteId, titre: r.titre, date: nouveau.date, moment: nouveau.moment,
+      recetteId: nouveau.recetteId || '', titre: nouveau.titre || r.titre, date: nouveau.date, moment: nouveau.moment,
       par: p.par || S.prenom || '', app: location.origin + location.pathname
     });
     await api('retirer', { id: p.id });
@@ -1039,10 +1043,10 @@ async function remplacer(p, nouveau) {
   rendre();
 }
 
-async function planifier(id, date, moment) {
-  const r = recette(id);
+async function planifier(id, date, moment, titreLibre) {
+  const r = id ? recette(id) : { titre: titreLibre };
   try {
-    const j = await api('planifier', { recetteId: id, titre: r.titre, date, moment, par: S.prenom || '', app: location.origin + location.pathname });
+    const j = await api('planifier', { recetteId: id || '', titre: r.titre, date, moment, par: S.prenom || '', app: location.origin + location.pathname });
     toast(j.agenda ? 'Ajouté au planning et à l’agenda « Repas »' : 'Ajouté au planning');
     await chargerPlanning(true);
   } catch (e) { toast('Impossible de planifier : ' + e.message); }
@@ -1250,6 +1254,16 @@ document.addEventListener('submit', async (ev) => {
     const id = f.dataset.id, date = f.date.value, moment = f.moment.value;
     fermerFeuille();
     await planifier(id, date, moment);
+  } else if (f.id === 'form-libre') {
+    const titre = f.titre.value.trim().replace(/\s+/g, ' ');
+    if (!titre) { toast('Écris le nom du repas'); return; }
+    if (!S.choix) return;
+    const { date, moment, remplace } = S.choix;
+    if (!remplace && !S.prenom) { location.hash = '#/reglages'; toast('Indique d’abord ton prénom'); return; }
+    S.choix = null;
+    location.hash = '#/planning';
+    if (remplace) await remplacer(remplace, { recetteId: '', titre, date: remplace.date, moment: remplace.moment });
+    else await planifier('', date, moment, titre);
   } else if (f.id === 'form-import') {
     const btn = $('#btn-import'); btn.disabled = true; btn.lastChild.textContent = 'Import en cours…';
     try {

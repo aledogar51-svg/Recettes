@@ -15,7 +15,7 @@ const FEUILLE_INDEX = 'Index';
 const NOM_DOSSIER = 'Recettes';
 const NOM_AGENDA = 'Repas';
 // Version du script (affichée dans les Réglages de l'appli)
-const VERSION = '1.0 · 15/11/2026';
+const VERSION = '1.1 · 27/11/2026';
 const HEURES = { Midi: [12, 0, 13, 0], Soir: [19, 30, 20, 30] };
 
 /* ------------------------------------------------------------------ */
@@ -670,7 +670,8 @@ function actionPlanifier_(r, p) {
       const debut = new Date(d[0], d[1] - 1, d[2], h[0], h[1]);
       const fin = new Date(d[0], d[1] - 1, d[2], h[2], h[3]);
       let description = 'Planifié par ' + (p.par || '?') + ' depuis « Mes recettes ».';
-      if (p.app) description += '\n' + p.app + '#/r/' + p.recetteId;
+      if (p.app && p.recetteId) description += '\n' + p.app + '#/r/' + p.recetteId;
+      else if (!p.recetteId) description += '\nRepas sans recette.';
       idEvenement = agenda.createEvent(p.titre || 'Repas', debut, fin, { description: description }).getId();
     } catch (e) { idEvenement = ''; }
     const sh = SpreadsheetApp.getActive().getSheetByName(FEUILLE_PLANNING);
