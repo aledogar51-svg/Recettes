@@ -4,8 +4,8 @@
 'use strict';
 
 // Version de l'appli (affichée dans Réglages) : à augmenter à chaque mise à jour
-const APP_VERSION = '1.3';
-const APP_DATE = '27/11/2026';
+const APP_VERSION = '1.4';
+const APP_DATE = '20/12/2026';
 
 // ⬇️ Colle ici l'URL de ton Apps Script (elle se termine par /exec)
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwsEE9Biy4Qr8ACN5_fiCnqlCLURvxTCUuu3qHHo6X2zCCrcKOjFArArxASQK0k8AkW/exec';
@@ -339,6 +339,11 @@ function route() {
   const [chemin] = h.split('?');
   const p = chemin.split('/').filter(Boolean);
   if (p[0] === 'r' && p[1]) return p[2] === 'cuisine' ? { vue: 'cuisine', id: p[1], n: Math.max(0, (+p[3] || 1) - 1) } : { vue: 'recette', id: p[1] };
+  if (p[0] === 'cuisson') {
+    const q = new URLSearchParams(h.split('?')[1] || '').get('q');
+    if (q !== null) S.qCuisson = q;
+    return { vue: 'cuisson' };
+  }
   if (['favoris', 'placard', 'planning', 'ajouter', 'reglages'].includes(p[0])) return { vue: p[0] };
   return { vue: 'accueil' };
 }
@@ -360,6 +365,7 @@ function rendre() {
   else if (r.vue === 'planning') html = vuePlanning();
   else if (r.vue === 'ajouter') html = vueAjouter();
   else if (r.vue === 'reglages') html = vueReglages();
+  else if (r.vue === 'cuisson') html = vueCuisson();
   else html = vueAccueil();
 
   $('#app').innerHTML = html;
@@ -501,6 +507,8 @@ function vueAccueil() {
       <span class="txt"><span class="quand">${esc(libQuand(p))}</span><b>${esc(p.titre)}</b></span>`;
       return p.recetteId ? `<a class="carte-prog" href="#/r/${esc(p.recetteId)}">${contenu}</a>` : `<div class="carte-prog">${contenu}</div>`; }).join('')}</div>
   </section>` : ''}
+  ${S.filtre.app === 'Air fryer' ? `<section class="section"><a class="carte-cuisson" href="#/cuisson">${I.chrono}<span><b>Tableau de cuisson</b><span class="meta">Température et temps pour chaque aliment</span></span>${I.suivant}</a></section>` : ''}
+  <div id="suggestion-cuisson">${htmlSuggestionCuisson(S.filtre.q)}</div>
   <section class="section">
     <div class="section-titre"><h2>${S.filtre.cat === 'Tout' ? 'Toutes les recettes' : esc(S.filtre.cat)}</h2><span class="meta" id="compte">${filtrees().length}</span></div>
     <div id="liste" style="display:flex;flex-direction:column;gap:10px">${htmlListe(filtrees())}</div>
@@ -743,6 +751,93 @@ function placardRetirer(nom) {
   S.placard = S.placard.filter((p) => cleDe(p) !== k);
   ecrire('placard', S.placard);
 }
+
+/* ---------- Tableau de cuisson Air fryer (livret Ninja) ---------- */
+// [groupe, aliment, quantité, préparation, huile, température, temps, mots-clés de recherche]
+const CS = '1 c. à soupe', BAD = 'Badigeonner d’huile';
+const CUISSON_AF = [
+  ['Légumes frais', 'Asperges', '400 g', 'Entières, extrémités coupées', '2 c. à café', '200 °C', '6 à 8 min'],
+  ['Légumes frais', 'Betterave', '6 petites ou 4 grosses (environ 1 kg)', 'Entières', '', '200 °C', '40 à 60 min'],
+  ['Légumes frais', 'Poivrons', '4 (600 g)', 'Entiers', '', '200 °C', '15 à 16 min', 'poivron'],
+  ['Légumes frais', 'Brocoli', '400 g', 'Coupé en fleurettes de 2,5 cm', CS, '200 °C', '11 min', 'brocolis'],
+  ['Légumes frais', 'Choux de Bruxelles', '640 g', 'Coupés en deux, sans tige', '2 c. à soupe', '200 °C', '13 à 15 min'],
+  ['Légumes frais', 'Courge butternut', '500 à 750 g', 'Découpée en morceaux de 2,5 cm', CS, '200 °C', '16 à 18 min', 'potiron courge'],
+  ['Légumes frais', 'Carottes', '500 g', 'Pelées, coupées en morceaux de 1,5 cm', CS, '200 °C', '14 à 16 min', 'carotte'],
+  ['Légumes frais', 'Chou-fleur', '600 g', 'Coupé en fleurettes de 2,5 cm', '2 c. à soupe', '200 °C', '13 à 15 min', 'chou fleur'],
+  ['Légumes frais', 'Céleri', '600 g', 'Pelé et coupé en cubes de 1,5 cm', '1 à 2 c. à soupe', '200 °C', '14 à 16 min', 'celeri rave'],
+  ['Légumes frais', 'Épi de maïs', '4 épis', 'Entiers, feuilles retirées, extrémités coupées', CS, '200 °C', '15 à 18 min', 'mais'],
+  ['Légumes frais', 'Courgette', '500 g', 'Coupée en quartiers dans la longueur, puis en morceaux de 2,5 cm', CS, '200 °C', '8 à 10 min', 'courgettes'],
+  ['Légumes frais', 'Haricots verts fins', '400 g', 'Équeutés', CS, '200 °C', '8 à 10 min', 'haricot'],
+  ['Légumes frais', 'Chou kale (en chips)', '225 g', 'Déchiré en morceaux, tiges retirées', '', '150 °C', '9 min', 'chips'],
+  ['Légumes frais', 'Champignons', '300 g', 'Essuyés, coupés en quartiers', CS, '200 °C', '10 min', 'champignon paris'],
+  ['Légumes frais', 'Champignons Portobello', '250 g', 'Entiers, badigeonnés d’huile d’olive', CS, '180 °C', '9 à 10 min', 'champignon'],
+  ['Légumes frais', 'Panais', '500 g', 'Pelé et coupé en bâtonnets de 1,5 cm', CS, '200 °C', '12 à 14 min'],
+  ['Légumes frais', 'Pommes de terre : frites rustiques', '1 kg', 'Coupées en frites rustiques de 2,5 cm', CS, '200 °C', '22 à 26 min', 'frites patate pomme de terre'],
+  ['Légumes frais', 'Pommes de terre : frites fines', '500 g', 'Frites coupées à la main, fines *', '½ à 3 c. à soupe d’huile végétale', '200 °C', '16 à 18 min', 'frites patate pomme de terre'],
+  ['Légumes frais', 'Pommes de terre : frites épaisses', '500 g', 'Frites coupées à la main, épaisses *', '½ à 3 c. à soupe d’huile végétale', '200 °C', '18 à 20 min', 'frites patate pomme de terre'],
+  ['Légumes frais', 'Pommes de terre : en morceaux', '500 g', 'Coupées en morceaux de taille égale', '2 c. à soupe d’huile végétale', '200 °C', '15 à 20 min', 'patate pomme de terre grenaille'],
+  ['Légumes frais', 'Pommes de terre : entières', '4 (185 à 250 g chacune)', 'Piquées 3 fois avec une fourchette', CS, '180 °C', '43 à 48 min', 'patate pomme de terre au four'],
+  ['Légumes frais', 'Patates douces : en morceaux', '1 kg', 'Coupées en morceaux de 2,5 cm', CS, '200 °C', '20 min', 'patate douce'],
+  ['Légumes frais', 'Patates douces : entières', '4 (185 à 250 g chacune)', 'Piquées 3 fois avec une fourchette', CS, '180 °C', '32 à 40 min', 'patate douce'],
+  ['Légumes frais', 'Navet', '500 g', 'Pelé et coupé en cubes de 1,5 cm', '1 à 2 c. à soupe', '200 °C', '15 à 17 min', 'navets'],
+  ['Volaille fraîche', 'Blancs de poulet', '4 (600 g)', '', BAD, '200 °C', '18 à 20 min', 'poulet filet escalope'],
+  ['Volaille fraîche', 'Hauts de cuisse de poulet, avec os', '6 (125 à 150 g chacun, 750 à 900 g)', 'Avec os et peau', BAD, '200 °C', '19 à 22 min', 'poulet cuisse'],
+  ['Volaille fraîche', 'Hauts de cuisse de poulet, sans os', '6 à 8 (100 g chacun, 600 à 800 g)', 'Sans peau ni os', BAD, '200 °C', '15 à 16 min', 'poulet cuisse'],
+  ['Volaille fraîche', 'Ailes de poulet', '1 kg', '', BAD, '200 °C', '30 à 32 min', 'poulet aile wings'],
+  ['Volaille fraîche', 'Magrets de canard', '2 (400 g)', 'Entailler la peau, cuire côté chair, retourner à mi-cuisson', BAD, '200 °C', '18 à 22 min', 'canard magret'],
+  ['Poissons et fruits de mer frais', 'Filets de cabillaud', '4 (480 g)', '', BAD, '200 °C', '8 à 10 min', 'poisson cabillaud dos'],
+  ['Poissons et fruits de mer frais', 'Galettes de poisson', '2 (145 g chacune)', '', '', '180 °C', '17 à 18 min', 'poisson pane'],
+  ['Poissons et fruits de mer frais', 'Crevettes', '16 grosses crevettes (165 g)', '', CS, '200 °C', '4 min', 'gambas crevette'],
+  ['Poissons et fruits de mer frais', 'Filets de saumon', '4 (520 g)', '', BAD, '210 °C', '12 à 14 min', 'poisson saumon pave'],
+].map(([g, n, q, p, h, t, d, m]) => ({ g, n, q, p, h, t, d, cle: norm(`${n} ${m || ''}`) }));
+
+function cuissonsTrouvees(q) {
+  const mots = norm(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 3).map(singulier);
+  if (!mots.length) return [];
+  return CUISSON_AF.filter((c) => mots.every((w) => c.cle.includes(w)));
+}
+
+function ligneCuisson(c) {
+  const infos = [c.q, c.p].filter(Boolean).join(' · ');
+  return `<div class="cuisson-ligne">
+    <div class="cuisson-tete"><b>${esc(c.n)}</b><span class="cuisson-reglage">${esc(c.t)} · ${esc(c.d)}</span></div>
+    ${infos ? `<span class="meta">${esc(infos)}</span>` : ''}
+    <span class="meta">Huile : ${esc(c.h || 'aucune')}</span>
+  </div>`;
+}
+
+function htmlCuissons(q) {
+  const liste = q.trim() ? cuissonsTrouvees(q) : CUISSON_AF;
+  if (!liste.length) return '<p class="vide">Rien dans le tableau pour cet aliment.</p>';
+  return [...new Set(liste.map((c) => c.g))].map((g) => `<h3 class="cuisson-groupe">${esc(g)}</h3>${liste.filter((c) => c.g === g).map(ligneCuisson).join('')}`).join('');
+}
+
+// Sur l'accueil, pendant une recherche : les temps air fryer de l'aliment cherché
+function htmlSuggestionCuisson(q) {
+  const l = q.trim() ? cuissonsTrouvees(q).slice(0, 3) : [];
+  if (!l.length) return '';
+  return `<section class="section"><div class="section-titre"><h2>À l’air fryer</h2><a class="lien" href="#/cuisson?q=${encodeURIComponent(q.trim())}">Tableau de cuisson</a></div>
+    <div class="cuisson-liste">${l.map(ligneCuisson).join('')}</div></section>`;
+}
+
+function vueCuisson() {
+  const q = S.qCuisson || '';
+  return `<div class="entete"><div class="entete-ligne">
+      <div><div class="sur-titre">Air fryer</div><h1 class="grand-titre">Tableau de cuisson</h1></div>
+      <a class="btn-rond" href="#/" aria-label="Retour">${I.retour}</a></div>
+    <label class="recherche" for="q-cuisson">${I.loupe}<span class="sr">Rechercher un aliment</span>
+      <input id="q-cuisson" type="search" placeholder="Courgette, frites, saumon…" value="${esc(q)}" autocomplete="off">
+    </label>
+  </div>
+  <section class="section"><div id="liste-cuisson" class="cuisson-liste">${htmlCuissons(q)}</div></section>
+  <section class="section"><div class="cuisson-astuces">
+    <p><b>Temps pour un seul compartiment ou la Megazone.</b> Dans la Megazone, double les quantités pour le même temps de cuisson.</p>
+    <p>Sauf indication contraire, mélange souvent (pince à embouts en silicone) et contrôle la cuisson : les temps sont un guide, à ajuster selon ton goût.</p>
+    <p>* Frites : une fois coupées, laisse-les tremper au moins 30 min dans l’eau froide pour enlever l’amidon, puis sèche-les bien. Plus elles sont sèches, meilleur est le résultat.</p>
+    <p class="meta">Source : tableau de cuisson Air Fry du livret Ninja.</p>
+  </div></section>`;
+}
+
 
 function vueFavoris() {
   const liste = S.recettes.filter((r) => S.favoris.has(r.id));
@@ -1227,7 +1322,13 @@ document.addEventListener('keydown', (ev) => {
 });
 
 document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'q-cuisson') {
+    S.qCuisson = ev.target.value;
+    $('#liste-cuisson').innerHTML = htmlCuissons(S.qCuisson);
+    return;
+  }
   if (ev.target.id !== 'q') return;
+  const sc = $('#suggestion-cuisson'); if (sc) sc.innerHTML = htmlSuggestionCuisson(ev.target.value);
   S.filtre.q = ev.target.value;
   const l = filtrees();
   $('#liste').innerHTML = htmlListe(l);
