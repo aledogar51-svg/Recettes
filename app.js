@@ -753,8 +753,8 @@ function placardRetirer(nom) {
 }
 
 /* ---------- Tableau de cuisson Air fryer (livret Ninja) ---------- */
-// [groupe, aliment, quantité, préparation, huile, température, temps, mots-clés de recherche]
-const CS = '1 c. à soupe', BAD = 'Badigeonner d’huile';
+// [groupe, aliment, quantité, préparation, huile, température, temps, mots-clés de recherche, mode si autre qu'Air Fry]
+const CS = '1 c. à soupe', BAD = 'Badigeonner d’huile', TREMPE = 'Faire tremper dans l’eau 30 min, sécher en tamponnant';
 const CUISSON_AF = [
   ['Légumes frais', 'Asperges', '400 g', 'Entières, extrémités coupées', '2 c. à café', '200 °C', '6 à 8 min'],
   ['Légumes frais', 'Betterave', '6 petites ou 4 grosses (environ 1 kg)', 'Entières', '', '200 °C', '40 à 60 min'],
@@ -780,19 +780,84 @@ const CUISSON_AF = [
   ['Légumes frais', 'Patates douces : en morceaux', '1 kg', 'Coupées en morceaux de 2,5 cm', CS, '200 °C', '20 min', 'patate douce'],
   ['Légumes frais', 'Patates douces : entières', '4 (185 à 250 g chacune)', 'Piquées 3 fois avec une fourchette', CS, '180 °C', '32 à 40 min', 'patate douce'],
   ['Légumes frais', 'Navet', '500 g', 'Pelé et coupé en cubes de 1,5 cm', '1 à 2 c. à soupe', '200 °C', '15 à 17 min', 'navets'],
+  ['Frites', 'Frites maison, 1 cm d’épaisseur', '500 g', TREMPE, '1 à 2 c. à soupe d’huile', '200 °C', '16 à 18 min', 'pomme de terre patate'],
+  ['Frites', 'Frites maison, 2 cm d’épaisseur', '500 g', TREMPE, '1 à 2 c. à soupe d’huile', '200 °C', '18 à 20 min', 'pomme de terre patate'],
+  ['Frites', 'Frites épaisses surgelées (pour le four)', '500 g', '', '', '200 °C', '20 min', 'surgele'],
+  ['Frites', 'Frites ondulées surgelées', '500 g', '', '', '210 °C', '18 à 20 min', 'surgele'],
+  ['Frites', 'Frites spirales surgelées', '700 g', '', '', '210 °C', '18 à 20 min', 'surgele curly'],
+  ['Frites', 'Frites surgelées', '500 g', '', '', '180 °C', '20 à 22 min', 'surgele'],
+  ['Frites', 'Frites belges surgelées', '700 g', '', '', '210 °C', '22 min', 'surgele'],
+  ['Frites', 'Potatoes surgelées', '650 g', '', '', '190 °C', '20 min', 'surgele frites potatoes pomme de terre'],
+  ['Frites', 'Frites rustiques (avec la peau) surgelées', '500 g', '', '', '200 °C', '18 à 20 min', 'surgele'],
+  ['Frites', 'Frites surgelées à coupe régulière', '500 g', '', '', '200 °C', '18 min', 'surgele'],
+  ['Frites', 'Frites de patate douce surgelées', '500 g', '', '', '180 °C', '22 à 24 min', 'surgele patates douces'],
   ['Volaille fraîche', 'Blancs de poulet', '4 (600 g)', '', BAD, '200 °C', '18 à 20 min', 'poulet filet escalope'],
   ['Volaille fraîche', 'Hauts de cuisse de poulet, avec os', '6 (125 à 150 g chacun, 750 à 900 g)', 'Avec os et peau', BAD, '200 °C', '19 à 22 min', 'poulet cuisse'],
   ['Volaille fraîche', 'Hauts de cuisse de poulet, sans os', '6 à 8 (100 g chacun, 600 à 800 g)', 'Sans peau ni os', BAD, '200 °C', '15 à 16 min', 'poulet cuisse'],
   ['Volaille fraîche', 'Ailes de poulet', '1 kg', '', BAD, '200 °C', '30 à 32 min', 'poulet aile wings'],
   ['Volaille fraîche', 'Magrets de canard', '2 (400 g)', 'Entailler la peau, cuire côté chair, retourner à mi-cuisson', BAD, '200 °C', '18 à 22 min', 'canard magret'],
+  ['Bœuf frais', 'Hamburgers', '4 (115 g chacun)', '2,5 cm d’épaisseur', '', '190 °C', '12 à 14 min', 'burger steak hache'],
+  ['Bœuf frais', 'Steaks *', '2 (230 g chacun)', 'Entiers', BAD, '200 °C', '7 à 10 min', 'steak boeuf entrecote pave'],
+  ['Porc frais', 'Bacon', '4 tranches', '', '', '210 °C', '6 min', 'lard'],
+  ['Porc frais', 'Steak de jambon fumé', '1 (225 g)', 'Couper la couenne à 2 cm, retourner après 5 min', BAD, '190 °C', '10 à 12 min', 'jambon porc'],
+  ['Porc frais', 'Côtelettes de porc avec l’os', '2 (250 g chacune)', '', BAD, '200 °C', '12 à 13 min', 'cotelette cote porc'],
+  ['Porc frais', 'Côtelettes de porc : blancs désossés', '4 (100 g)', '', BAD, '200 °C', '10 à 12 min', 'cotelette cote porc'],
+  ['Porc frais', 'Filets de porc', '2 (350 à 500 g chacun)', '', BAD, '190 °C', '22 à 27 min', 'filet mignon porc'],
+  ['Porc frais', 'Saucisses', '4 (205 g)', '', '', '200 °C', '8 min', 'saucisse chipolata merguez'],
+  ['Porc frais', 'Saucisses', '8 (410 g)', '', '', '200 °C', '13 à 15 min', 'saucisse chipolata merguez'],
+  ['Agneau frais', 'Côtelettes d’agneau', '4 (340 g)', '', BAD, '180 °C', '11 à 12 min', 'cotelette cote agneau'],
+  ['Agneau frais', 'Steaks d’agneau', '3 (300 g)', '', BAD, '180 °C', '12 à 13 min', 'steak agneau'],
   ['Poissons et fruits de mer frais', 'Filets de cabillaud', '4 (480 g)', '', BAD, '200 °C', '8 à 10 min', 'poisson cabillaud dos'],
   ['Poissons et fruits de mer frais', 'Galettes de poisson', '2 (145 g chacune)', '', '', '180 °C', '17 à 18 min', 'poisson pane'],
   ['Poissons et fruits de mer frais', 'Crevettes', '16 grosses crevettes (165 g)', '', CS, '200 °C', '4 min', 'gambas crevette'],
   ['Poissons et fruits de mer frais', 'Filets de saumon', '4 (520 g)', '', BAD, '210 °C', '12 à 14 min', 'poisson saumon pave'],
-].map(([g, n, q, p, h, t, d, m]) => ({ g, n, q, p, h, t, d, cle: norm(`${n} ${m || ''}`) }));
+  ['Aliments surgelés', 'Filets de poisson panés', '4 (440 g)', 'Retourner à mi-cuisson', '', '200 °C', '13 à 15 min', 'poisson pane surgele'],
+  ['Aliments surgelés', 'Filets de poisson panés (2ᵉ réglage du livret)', '4 (440 g)', 'Retourner à mi-cuisson', '', '180 °C', '18 min', 'poisson pane surgele'],
+  ['Aliments surgelés', 'Champignons à l’ail panés', '300 g', '', '', '190 °C', '10 à 12 min', 'champignon surgele'],
+  ['Aliments surgelés', 'Bâtonnets de poulet', '15 (270 g)', '', '', '190 °C', '9 à 10 min', 'poulet pane surgele'],
+  ['Aliments surgelés', 'Poulet à la Kiev', '4 (500 g)', '', '', '180 °C', '20 à 22 min', 'poulet surgele'],
+  ['Aliments surgelés', 'Nuggets de poulet', '24 (400 g)', '', '', '200 °C', '10 à 12 min', 'nugget poulet surgele'],
+  ['Aliments surgelés', 'Bâtonnets de poisson', '10 (280 g)', '', '', '200 °C', '9 à 10 min', 'poisson pane surgele'],
+  ['Aliments surgelés', 'Galettes de pomme de terre', '7 (390 g)', 'Une seule couche', '', '200 °C', '15 min', 'rosti hash brown patate surgele'],
+  ['Aliments surgelés', 'Croquettes de pommes de terre', '550 g', '', '', '190 °C', '18 à 19 min', 'croquette patate surgele'],
+  ['Aliments surgelés', 'Tempura de crevettes', '8 (140 g)', 'Retourner à mi-cuisson', '', '190 °C', '8 à 9 min', 'crevette surgele'],
+  ['Aliments surgelés', 'Pommes de terre rôties', '700 g', '', '', '190 °C', '20 min', 'patate surgele'],
+  ['Aliments surgelés', 'Scampis panés', '280 g', '', '', '200 °C', '9 à 10 min', 'crevette scampi surgele'],
+  ['Aliments surgelés', 'Hamburgers végétariens', '4 (265 g)', 'Une seule couche', '', '200 °C', '11 min', 'burger vegetarien steak surgele'],
+  ['Aliments surgelés', 'Nuggets véganes', '14 (320 g)', 'Une seule couche', '', '200 °C', '8 min', 'nugget vegan surgele'],
+  ['Aliments surgelés', 'Saucisses végétariennes', '6 (270 g)', '', '', '190 °C', '9 à 10 min', 'saucisse vegetarien surgele'],
+  ['Aliments surgelés', 'Yorkshire pudding', '8 (150 g)', '', '', '180 °C', '3 à 4 min', 'surgele'],
+  ['Surgelés en Max Crisp', 'Beignets d’oignons frits', '300 g', '', '', '', '10 min', 'oignon rings surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Bouchées de poulet pané', '400 g', '', '', '', '12 min', 'poulet surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Ailes de poulet', '1 kg', '', '', '', '30 min', 'poulet aile wings surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Nuggets de poulet', '400 g', '', '', '', '9 à 10 min', 'nugget poulet surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Bâtonnets de poisson frit', '275 g', '', '', '', '10 min', 'poisson pane surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Frites', '500 g', '', '', '', '14 à 16 min', 'frites surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Bâtonnets de mozzarella', '180 g', '', '', '', '7 à 8 min', 'mozza sticks fromage surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Poulet au maïs soufflé', '500 g', '', '', '', '12 min', 'poulet pop corn surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Croquettes de pomme de terre', '500 g', '', '', '', '12 min', 'croquette patate surgele', 'Max Crisp'],
+  ['Surgelés en Max Crisp', 'Pommes gaufrettes', '550 g', '', '', '', '14 à 16 min', 'pomme de terre patate surgele', 'Max Crisp'],
+  ['Viandes rôties', 'Poulet entier', '1,6 kg', 'Ficeler le poulet', BAD, '190 °C', '50 min', 'poulet roti', 'Roast'],
+  ['Viandes rôties', 'Rôti de bœuf', '750 g', '', BAD, '160 °C', '45 à 50 min (à point)', 'roti boeuf', 'Roast'],
+  ['Viandes rôties', 'Longe de porc désossée', '800 g', 'Entailler le gras', '', '180 °C', '60 min', 'roti porc', 'Roast'],
+  ['Déshydratation', 'Pommes', '', 'Trognon retiré, coupées en tranches de 3 mm, rincées à l’eau citronnée, séchées en tamponnant', null, '60 °C', '7 à 8 h', 'pomme chips fruit sec seche', 'Dehydrate'],
+  ['Déshydratation', 'Asperges', '', 'Coupées en tronçons de 2,5 cm, blanchies', null, '60 °C', '6 à 8 h', 'seche', 'Dehydrate'],
+  ['Déshydratation', 'Bananes', '', 'Pelées, coupées en rondelles de 3 mm', null, '60 °C', '8 à 10 h', 'banane chips fruit sec seche', 'Dehydrate'],
+  ['Déshydratation', 'Betterave', '', 'Pelée, coupée en rondelles de 3 mm', null, '60 °C', '6 à 8 h', 'chips seche', 'Dehydrate'],
+  ['Déshydratation', 'Aubergine', '', 'Pelée, coupée en rondelles de 3 mm, blanchie', null, '60 °C', '6 à 8 h', 'seche', 'Dehydrate'],
+  ['Déshydratation', 'Herbes fraîches', '', 'Rincées, séchées en tamponnant, queues retirées', null, '60 °C', '4 h', 'herbe aromatique persil basilic seche', 'Dehydrate'],
+  ['Déshydratation', 'Racine de gingembre', '', 'Coupée en tranches de 3 mm', null, '60 °C', '6 h', 'gingembre seche', 'Dehydrate'],
+  ['Déshydratation', 'Mangue', '', 'Pelée, coupée en tranches de 3 mm, noyau retiré', null, '60 °C', '6 à 8 h', 'fruit sec seche', 'Dehydrate'],
+  ['Déshydratation', 'Champignons', '', 'Nettoyés avec une brosse douce (ne pas laver)', null, '60 °C', '6 à 8 h', 'champignon seche', 'Dehydrate'],
+  ['Déshydratation', 'Ananas', '', 'Pelé, cœur retiré, coupé en tranches de 3 mm à 1,25 cm', null, '60 °C', '6 à 8 h', 'fruit sec seche', 'Dehydrate'],
+  ['Déshydratation', 'Fraises', '', 'Coupées en deux ou en quartiers de 1,25 cm', null, '60 °C', '6 à 8 h', 'fraise fruit sec seche', 'Dehydrate'],
+  ['Déshydratation', 'Tomates', '', 'Coupées en rondelles de 3 mm ou râpées ; cuisson vapeur si tu prévois de les réhydrater', null, '60 °C', '6 à 8 h', 'tomate sechee seche', 'Dehydrate'],
+  ['Déshydratation', 'Bœuf, poulet, dinde séchés', '', 'Coupés en tranches de 6 mm, marinés pendant une nuit', null, '70 °C', '5 à 7 h', 'viande sechee jerky boeuf seche', 'Dehydrate'],
+  ['Déshydratation', 'Saumon séché', '', 'Coupé en tranches de 6 mm, mariné pendant une nuit', null, '70 °C', '3 à 5 h', 'poisson seche', 'Dehydrate'],
+].map(([g, n, q, p, h, t, d, m, mo]) => ({ g, n, q, p, h, t, d, mo, cle: norm(`${n} ${g} ${m || ''}`) }));
 
 function cuissonsTrouvees(q) {
-  const mots = norm(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 3).map(singulier);
+  const mots = norm(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 3).map((w) => singulier(w).replace(/(?<=.{4})e$/, ''));
   if (!mots.length) return [];
   return CUISSON_AF.filter((c) => mots.every((w) => c.cle.includes(w)));
 }
@@ -800,9 +865,10 @@ function cuissonsTrouvees(q) {
 function ligneCuisson(c) {
   const infos = [c.q, c.p].filter(Boolean).join(' · ');
   return `<div class="cuisson-ligne">
-    <div class="cuisson-tete"><b>${esc(c.n)}</b><span class="cuisson-reglage">${esc(c.t)} · ${esc(c.d)}</span></div>
+    <div class="cuisson-tete"><b>${esc(c.n)}</b><span class="cuisson-reglage">${c.t ? `${esc(c.t)} · ` : ''}${esc(c.d)}</span></div>
+    ${c.mo ? `<span class="cuisson-mode">Mode ${esc(c.mo)}</span>` : ''}
     ${infos ? `<span class="meta">${esc(infos)}</span>` : ''}
-    <span class="meta">Huile : ${esc(c.h || 'aucune')}</span>
+    ${c.h === null ? '' : `<span class="meta">Huile : ${esc(c.h || 'aucune')}</span>`}
   </div>`;
 }
 
@@ -834,6 +900,10 @@ function vueCuisson() {
     <p><b>Temps pour un seul compartiment ou la Megazone.</b> Dans la Megazone, double les quantités pour le même temps de cuisson.</p>
     <p>Sauf indication contraire, mélange souvent (pince à embouts en silicone) et contrôle la cuisson : les temps sont un guide, à ajuster selon ton goût.</p>
     <p>* Frites : une fois coupées, laisse-les tremper au moins 30 min dans l’eau froide pour enlever l’amidon, puis sèche-les bien. Plus elles sont sèches, meilleur est le résultat.</p>
+    <p>* Steaks : temps minimum pour saignant, maximum pour à point.</p>
+    <p><b>Max Crisp :</b> pas de réglage de température, idéal pour de petites quantités de surgelés.</p>
+    <p><b>Petite quantité :</b> garde la température conseillée mais réduis le temps, en surveillant la cuisson.</p>
+    <p><b>Aliment absent du tableau ?</b> Réduis de 25 % le temps indiqué sur l’emballage, surveille et prolonge si besoin.</p>
     <p class="meta">Source : tableau de cuisson Air Fry du livret Ninja.</p>
   </div></section>`;
 }
